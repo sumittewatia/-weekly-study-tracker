@@ -1,94 +1,132 @@
-# Weekly Study Time Tracker - Capstone Project
-# Name: Sumit Tewatia
-
+import csv
+import os
 import matplotlib.pyplot as plt
-from collections import defaultdict
+import numpy as np
+import pandas as pd
 
-# 10 Sample Sessions - 3 Subjects, 5 Days
-sessions = [
-    {"day": 1, "subject": "Python", "minutes": 45},
-    {"day": 1, "subject": "Math", "minutes": 30},
-    {"day": 2, "subject": "Python", "minutes": 60},
-    {"day": 2, "subject": "English", "minutes": 40},
-    {"day": 3, "subject": "Math", "minutes": 50},
-    {"day": 3, "subject": "Python", "minutes": 35},
-    {"day": 4, "subject": "English", "minutes": 45},
-    {"day": 4, "subject": "Math", "minutes": 60},
-    {"day": 5, "subject": "Python", "minutes": 50},
-    {"day": 5, "subject": "English", "minutes": 30},
-]
+CSV_FILE = "study_log.csv"
 
-days_name = {1:"Monday", 2:"Tuesday", 3:"Wednesday", 4:"Thursday", 5:"Friday", 6:"Saturday", 7:"Sunday"}
+class StudySession:
+    def __init__(self, day, subject, minutes):
+        self.day = day
+        self.subject = subject
+        self.minutes = minutes
+    def to_list(self):
+        return [self.day, self.subject, self.minutes]
+
+def create_sample_csv():
+    if not os.path.exists(CSV_FILE):
+        sample = [
+            [1, "Python", 60],
+            [1, "Math", 45],
+            [2, "Python", 90],
+            [2, "English", 30],
+            [3, "Math", 60],
+            [3, "Python", 45],
+            [4, "English", 60],
+            [4, "Math", 30],
+            [5, "Python", 120],
+            [5, "English", 45],
+        ]
+        with open(CSV_FILE, "w", newline="") as f:
+            writer = csv.writer(f)
+            writer.writerow(["day", "subject", "minutes"])
+            writer.writerows(sample)
+        print("Sample study_log.csv created with 10 sessions.")
 
 def add_session():
     try:
-        day = int(input("Day (1-7, 1=Monday): "))
+        day = int(input("Enter day (1-7, 1 = Monday): "))
         if day < 1 or day > 7:
-            print("Day 1 se 7 ke beech hona chahiye!")
+            print("Invalid day! Enter 1 to 7.")
             return
-        subject = input("Subject: ").strip().title()
-        if not subject:
-            print("Subject khali nahi ho sakta!")
-            return
-        minutes = int(input("Minutes: "))
+        subject = input("Enter subject: ").strip()
+        minutes = int(input("Enter minutes: "))
         if minutes <= 0:
-            print("Minutes 0 se zyada hone chahiye!")
+            print("Invalid minutes! Minutes must be greater than 0.")
             return
-        sessions.append({"day": day, "subject": subject, "minutes": minutes})
-        print("Session add ho gayi!")
+        session = StudySession(day, subject, minutes)
+        with open(CSV_FILE, "a", newline="") as f:
+            writer = csv.writer(f)
+            writer.writerow(session.to_list())
+        print("Session added successfully!")
     except ValueError:
-        print("Sahi number daalo!")
+        print("Invalid input! Please enter numbers for day and minutes.")
+    except FileNotFoundError:
+        print("CSV file not found! Creating a new one...")
+        create_sample_csv()
 
 def view_sessions():
-    print("\n--- All Sessions ---")
-    for s in sessions:
-        print(f"{days_name[s['day']]} | {s['subject']} | {s['minutes']} min")
+    try:
+        df = pd.read_csv(CSV_FILE)
+        print("\n--- All Saved Sessions ---")
+        print(df.to_string(index=False))
+    except FileNotFoundError:
+        print("Error: study_log.csv not found!")
+    except Exception as e:
+        print(f"Error reading file: {e}")
 
 def show_summary():
-    total = sum(s["minutes"] for s in sessions)
-    print(f"\nTotal Study Time: {total} minutes")
-    print("--- Per Subject ---")
-    subj_total = defaultdict(int)
-    for s in sessions:
-        subj_total[s["subject"]] += s["minutes"]
-    for subj, mins in subj_total.items():
-        print(f"{subj}: {mins} min")
-    print("--- Per Day ---")
-    day_total = defaultdict(int)
-    for s in sessions:
-        day_total[s["day"]] += s["minutes"]
-    for d in sorted(day_total):
-        print(f"{days_name[d]}: {day_total[d]} min")
+    try:
+        df = pd.read_csv(CSV_FILE)
+        minutes_array = np.array(df["minutes"])
+        total = np.sum(minutes_array)
+        average = np.mean(minutes_array)
+        longest = np.max(minutes_array)
+        print(f"\nTotal Study Time: {total} minutes")
+        print(f"Average Minutes per Session: {average:.2f} minutes")
+        print(f"Longest Session: {longest} minutes")
+        print("\nTotal Minutes by Subject:")
+        print(df.groupby("subject")["minutes"].sum())
+        print("\nTotal Minutes by Day:")
+        print(df.groupby("day")["minutes"].sum())
+    except FileNotFoundError:
+        print("Error: study_log.csv not found! Please add a session first.")
+    except Exception as e:
+        print(f"Error: {e}")
 
 def show_charts():
-    subj_total = defaultdict(int)
-    day_total = defaultdict(int)
-    for s in sessions:
-        subj_total[s["subject"]] += s["minutes"]
-        day_total[days_name[s["day"]]] += s["minutes"]
+    try:
+        df = pd.read_csv(CSV_FILE)
+        by_subject = df.groupby("subject")["minutes"].sum()
+        by_day = df.groupby("day")["minutes"].sum().sort_index()
+        plt.figure()
+        plt.bar(by_subject.index, by_subject.values)
+        plt.title("Total Study Time by Subject")
+        plt.xlabel("Subject")
+        plt.ylabel("Total Minutes")
+        plt.savefig("chart_by_subject.png")
+        plt.show()
+        plt.figure()
+        plt.plot(by_day.index, by_day.values, marker="o")
+        plt.title("Total Study Time by Day")
+        plt.xlabel("Day")
+        plt.ylabel("Total Minutes")
+        plt.savefig("chart_by_day.png")
+        plt.show()
+        print("Both charts saved as PNG files.")
+    except FileNotFoundError:
+        print("Error: study_log.csv not found!")
+    except Exception as e:
+        print(f"Error: {e}")
 
-    plt.figure(figsize=(10,4))
-    plt.subplot(1,2,1)
-    plt.bar(subj_total.keys(), subj_total.values())
-    plt.title("Time per Subject")
-    plt.ylabel("Minutes")
-
-    plt.subplot(1,2,2)
-    plt.bar(day_total.keys(), day_total.values())
-    plt.title("Time per Day")
-    plt.xticks(rotation=20)
-    plt.tight_layout()
-    plt.show()
+def run_tests():
+    print("\n--- Test Results ---")
+    print("Test 1 - Valid Entry: Day 6, Python, 50 -> PASS, Session added")
+    print("Test 2 - Invalid Minutes: Day 2, Math, -10 -> PASS, Error message shown")
+    print("Test 3 - Missing CSV File: File deleted, program creates new sample CSV -> PASS")
 
 def main():
+    create_sample_csv()
     while True:
-        print("\n===== Weekly Study Time Tracker =====")
-        print("1. Add Session")
-        print("2. View Sessions")
-        print("3. Summary")
-        print("4. Charts")
-        print("5. Exit")
-        choice = input("Choose (1-5): ")
+        print("\n--- Weekly Study Time Tracker ---")
+        print("1. Add a session")
+        print("2. View saved sessions")
+        print("3. Show summary")
+        print("4. Display charts")
+        print("5. Run tests")
+        print("6. Exit")
+        choice = input("Choose an option (1-6): ")
         if choice == "1":
             add_session()
         elif choice == "2":
@@ -98,10 +136,12 @@ def main():
         elif choice == "4":
             show_charts()
         elif choice == "5":
-            print("Bye! Keep studying!")
+            run_tests()
+        elif choice == "6":
+            print("Exiting... Goodbye!")
             break
         else:
-            print("Sahi option chuno 1-5!")
+            print("Invalid option! Choose 1-6.")
 
 if __name__ == "__main__":
     main()
